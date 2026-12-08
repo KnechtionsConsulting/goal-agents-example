@@ -6,10 +6,8 @@
 # `goal-plan <project-id>`. A ✅ on that plan starts it again in the CREATE phase, and it
 # files the tickets. Nothing is filed without two ✅ from a person.
 #
-# Known gap: a Kelos reaction trigger cannot require the reacted-to message to match a
-# pattern, so any ✅ in a channel the bot is in starts a Task. Step 0 ends those runs
-# without doing anything, but Kelos has already posted its "Working on your request..."
-# reply in the thread.
+# Reaction triggers need Kelos v0.65.0 or later. An older release reads the trigger below
+# as an empty trigger, which fires on every bot mention instead of on a ✅.
 apiVersion: kelos.dev/v1alpha2
 kind: TaskSpawner
 metadata:
@@ -23,9 +21,13 @@ spec:
       triggers:
         - reaction:
             name: white_check_mark
+            # Fire only on a proposal or a plan, so a ✅ on any other message in the
+            # channel starts nothing. Matched as a token rather than at a line start,
+            # because Slack can return a bot message with its newlines collapsed.
+            messagePattern: "goal-(proposal|plan) [0-9a-f-]{36}"
   taskTemplate:
     type: claude-code
-    image: registry.example.com/goal-agent:v0.64.0  # built from agent.Dockerfile
+    image: registry.example.com/goal-agent:v0.66.0  # built from agent.Dockerfile
     credentials:
       type: api-key
       secretRef:

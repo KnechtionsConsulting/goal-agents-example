@@ -29,7 +29,7 @@ spec:
           pattern: "^/execute\\s*$"
   taskTemplate:
     type: claude-code
-    image: registry.example.com/goal-agent:v0.64.0  # built from agent.Dockerfile
+    image: registry.example.com/goal-agent:v0.66.0  # built from agent.Dockerfile
     credentials:
       type: api-key
       secretRef:
