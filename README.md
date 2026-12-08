@@ -59,7 +59,7 @@ It runs on [Kelos](https://github.com/kelos-dev/kelos), which turns Slack reacti
 
 **People steer with two reactions.** The scoreboard asks for help only when a flag says the goal needs a decision: it is worse than its baseline, it has not improved in five readings, or it has run out of tickets. One ✅ asks the planner for a plan, and a second ✅ on the plan files the tickets. No ticket is created without both.
 
-**Markers route the reactions.** A proposal carries `goal-proposal <project-id>` and a plan carries `goal-plan <project-id>`. The planner reads the marker on the message that got the ✅ to know which goal it is for and which phase to run. The markers are matched as tokens rather than at a line start because Slack can return a bot message with its newlines collapsed.
+**Markers route the reactions.** A proposal carries `goal-proposal <project-id>` and a plan carries `goal-plan <project-id>`. The planner's reaction trigger fires only on a message that carries one, and the planner reads it to know which goal the ✅ is for and which phase to run. The markers are matched as tokens rather than at a line start because Slack can return a bot message with its newlines collapsed.
 
 **One ticket at a time per slot.** Each run starts at most one ticket, and only while fewer than `Parallel` tickets are In Progress. The scoreboard moves the ticket to In Progress before it comments `/execute`, so a failed comment leaves one stuck ticket for a person rather than two executors on one ticket.
 
@@ -67,22 +67,18 @@ It runs on [Kelos](https://github.com/kelos-dev/kelos), which turns Slack reacti
 
 **Reruns do nothing twice.** Each run records its reading in a Linear project status update with a `goal-reading: <date> <value>` line, and the status updates are the goal's history. A second run on the same day finds today's reading and skips the goal. A proposal is recorded the same way and posted at most once a week for the same flags. Each ticket the planner files carries a `goal-ticket: <key>` line, so rerunning the create phase finds it instead of filing it again.
 
-**Spend is capped per agent.** Each spawner has a Kelos `TaskBudget`, and Kelos stops creating Tasks for that spawner once the day's cap is spent.
+**Spend is capped per agent.** Each spawner has a Kelos `TaskBudget`. Once the day's cap is spent, that spawner's new Tasks wait and start when the period resets.
 
 ## Setting it up
 
 1. Copy `tools/goals/` into the repository the agents will work in, and point the Workspace and the CronJobs at that repository.
 2. Build `deploy/goals/agent.Dockerfile`, push it, and set the `image:` on both spawners.
 3. In Linear, create the labels `ship:pending`, `ship:passed`, `ship:failed`, `ship:invalid` and `no-dispatch`. Add a webhook for Comment events that posts to `https://<kelos-webhook-host>/webhook/linear-comment`.
-4. Install Kelos with its Slack server and webhook server. The Slack app needs the `reaction_added` event and the `reactions:read` scope, and the bot token the scripts use needs `chat:write`.
+4. Install Kelos v0.65.0 or later, the first release with reaction triggers, with its Slack server and webhook server. The Slack app needs the `reaction_added` event and the `reactions:read` scope, and the bot token the scripts use needs `chat:write`.
 5. Fill in `deploy/goals/base.yaml` and apply: `kubectl apply -k deploy/goals`.
 6. Start a goal: create a Linear project with a Metric block, then invite the bot to the channel named in it. Check the block first with `python3 tools/goals/metric.py metric <file>`.
 
 Run the tests with `pytest tools/goals/tests`.
-
-## Known gap
-
-A Kelos reaction trigger matches on the emoji only. It can exclude messages by pattern but cannot require one, so any ✅ in a channel the bot is in starts a planner Task. Step 0 of the planner ends those runs without doing anything, but Kelos has already posted its "Working on your request..." reply in the thread. Inviting the bot only to goal channels keeps this rare. A trigger that requires the reacted-to message to match a pattern would close the gap.
 
 ## What a production version adds
 
@@ -93,6 +89,9 @@ This example leaves out work that a larger deployment needs:
 - **Pacing.** Wait for the last change's verdict, or a fixed delay after a merge, before starting the next ticket.
 - **One reviewer per slot.** Give each project member one open pull request at a time and assign them the ticket.
 - **One Slack thread per ticket**, where every agent posts its events and people leave notes the executor reads before it starts.
-- **Automatic follow-ups** for a failed verdict, capped so a chain of failures comes back to a person.
+- **Follow-ups for a failed verdict.** The verdict proposes the next ticket, and a ✅ on it files the ticket and starts the executor. A goal can also file follow-ups automatically, capped so a chain of failures comes back to a person.
 - **Feeders.** Spawners that file tickets from a specific source, such as error tracking, instead of the planner.
-- **More kinds of metric**, such as a number computed by a skill or a script, and Success signals checked in a browser.
+- **Ratchets.** A Ceiling in place of a Target, for a goal that holds a line rather than moving toward one.
+- **Checking where the change runs.** The verifier starts the clock when a deployment runs the fix rather than when the ticket closes, and judges every reading since then rather than one reading at the check date.
+- **More kinds of metric**, such as a number computed by a skill or a script, error-tracking issues and log queries as Success signals, and Success signals checked in a browser.
+- **Pull requests without a ticket.** A label on the pull request files a ticket with a Success signal, so the change is checked after it ships like a planned one.

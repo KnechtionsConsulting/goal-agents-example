@@ -22,7 +22,8 @@ spec:
     name: goal-agents
 ---
 # A spawner's Tasks carry the label kelos.dev/taskspawner: <spawner name>, so each
-# budget caps one agent. Kelos stops creating Tasks for the day once a cap is spent.
+# budget caps one agent. Once a cap is spent, new Tasks wait in the Waiting phase with a
+# BudgetBlocked condition and start when the period resets at midnight.
 apiVersion: kelos.dev/v1alpha2
 kind: TaskBudget
 metadata:
